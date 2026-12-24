@@ -1,7 +1,7 @@
 // Клод на экранчике AULA F75 Max: картинка меняется вслед за тем, чем он занят. Нужна наша прошивка (папка proshivka) и залитый файл картинок.
 //   node main.cjs --dry   вхолостую: пишет, что показал бы
 //   node main.cjs --go    по-настоящему: шлёт короткую команду, в память клавиатуры ничего не пишется
-const path = require('node:path'), { spawn } = require('node:child_process'), { packet } = require('./art.cjs'), { now } = require('./state.cjs');
+const path = require('node:path'), { spawn } = require('node:child_process'), { packet } = require('./art.cjs'), { now } = require('./state.cjs'), { Chats, screen } = require('./chitano.cjs');
 const HOLD = { ask: 1e3, news: 2e3, work: 1e3, sleep: 8e3 }, REMIND = 30e3; // HOLD: сколько состояние должно продержаться; REMIND: как часто напоминать на случай, если клавиатуру переподключили
 class Turn {
   constructor() { this.on = null; this.want = null; this.since = 0; this.last = 0; this.lost = false; }
@@ -15,8 +15,8 @@ function bridge() {
   return ({ id, force }) => new Promise((ok) => { if (!p) up(); wait = ok; p.stdin.write(packet(id, force).toString('hex') + '\n'); });
 }
 function watch(send, turn = new Turn(), say = (s) => console.log(new Date().toLocaleTimeString('ru'), s)) {
-  let busy = false, told = ''; say('слежу, сейчас: ' + now());
-  return setInterval(async () => { if (busy) return; const m = turn.next(now(), Date.now()); if (!m) return; busy = true; const was = turn.on, r = await send(m); turn.done(m.id, Date.now(), r === 'ok'); busy = false; if (r === 'ok' ? was !== m.id : r !== told) say(r === 'ok' ? 'на экранчике: ' + m.id : { none: 'клавиатуры на проводе нет', busy: 'клавиатура занята' }[r] || r); told = r; }, 500);
+  let busy = false, told = ''; const chats = new Chats(), atScreen = screen(), state = () => { chats.look(Date.now(), atScreen()); return now(chats); }; say('слежу, сейчас: ' + state());
+  return setInterval(async () => { if (busy) return; const m = turn.next(state(), Date.now()); if (!m) return; busy = true; const was = turn.on, r = await send(m); turn.done(m.id, Date.now(), r === 'ok'); busy = false; if (r === 'ok' ? was !== m.id : r !== told) say(r === 'ok' ? 'на экранчике: ' + m.id : { none: 'клавиатуры на проводе нет', busy: 'клавиатура занята' }[r] || r); told = r; }, 500);
 }
 if (require.main === module) { const how = process.argv[2]; if (how === '--go') watch(bridge()); else if (how === '--dry') watch(async () => 'ok'); else console.log('node main.cjs --dry или --go'); }
 module.exports = { Turn, HOLD };
