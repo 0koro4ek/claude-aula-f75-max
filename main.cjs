@@ -1,0 +1,22 @@
+// Клод на экранчике AULA F75 Max: картинка меняется вслед за тем, чем он занят. Нужна наша прошивка (папка proshivka) и залитый файл картинок.
+//   node main.cjs --dry   вхолостую: пишет, что показал бы
+//   node main.cjs --go    по-настоящему: шлёт короткую команду, в память клавиатуры ничего не пишется
+const path = require('node:path'), { spawn } = require('node:child_process'), { packet } = require('./art.cjs'), { now } = require('./state.cjs');
+const HOLD = { ask: 1e3, news: 2e3, work: 1e3, sleep: 8e3 }, REMIND = 30e3; // HOLD: сколько состояние должно продержаться; REMIND: как часто напоминать на случай, если клавиатуру переподключили
+class Turn {
+  constructor() { this.on = null; this.want = null; this.since = 0; this.last = 0; this.lost = false; }
+  // что послать сейчас: { id, force } или null. force открывает картинку поверх часов, напоминание их не трогает
+  next(state, t) { if (state !== this.want) { this.want = state; this.since = t; } if (state !== this.on && t - this.since >= HOLD[state]) return { id: state, force: true }; return this.on && t - this.last >= (this.lost ? 3e3 : REMIND) ? { id: this.on, force: this.lost } : null; }
+  done(id, t, ok) { this.last = t; this.lost = !ok; if (ok) { if (this.on !== id) this.last = t - REMIND + 1500; this.on = id; } // после смены повторить через полторы секунды: клавиатура могла рисовать кадр и пропустить
+     else if (this.on === null) this.since = t; }
+}
+function bridge() {
+  let p, wait = null; const up = () => { p = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'most.ps1')], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }); let b = ''; p.stdout.on('data', (d) => { b += d; let i; while ((i = b.indexOf('\n')) >= 0) { const s = b.slice(0, i).trim(); b = b.slice(i + 1); wait?.(s); wait = null; } }); p.stdin.on('error', () => {}); p.on('exit', () => { p = null; wait?.('error'); wait = null; }); };
+  return ({ id, force }) => new Promise((ok) => { if (!p) up(); wait = ok; p.stdin.write(packet(id, force).toString('hex') + '\n'); });
+}
+function watch(send, turn = new Turn(), say = (s) => console.log(new Date().toLocaleTimeString('ru'), s)) {
+  let busy = false, told = ''; say('слежу, сейчас: ' + now());
+  return setInterval(async () => { if (busy) return; const m = turn.next(now(), Date.now()); if (!m) return; busy = true; const was = turn.on, r = await send(m); turn.done(m.id, Date.now(), r === 'ok'); busy = false; if (r === 'ok' ? was !== m.id : r !== told) say(r === 'ok' ? 'на экранчике: ' + m.id : { none: 'клавиатуры на проводе нет', busy: 'клавиатура занята' }[r] || r); told = r; }, 500);
+}
+if (require.main === module) { const how = process.argv[2]; if (how === '--go') watch(bridge()); else if (how === '--dry') watch(async () => 'ok'); else console.log('node main.cjs --dry или --go'); }
+module.exports = { Turn, HOLD };

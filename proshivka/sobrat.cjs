@@ -1,0 +1,5 @@
+// node proshivka/sobrat.cjs: собирает файл картинок, список команд и нашу прошивку. Клавиатуру не трогает. Нужна заводская прошивка в zavodskaya/ (см. README).
+const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process'), a = require('../art.cjs'), at = (f) => path.join(__dirname, f);
+fs.writeFileSync(at('kartinki.bin'), a.blob()); fs.writeFileSync(at('komandy.json'), JSON.stringify(Object.fromEntries(a.ORDER.map((id) => [id, { ...a.part(id), packet: a.packet(id).toString('hex'), soft: a.packet(id, false).toString('hex') }]))));
+console.log('картинки готовы'); console.log(execFileSync('python', ['-X', 'utf8', at('patch.py'), at('../zavodskaya/f75max-v1.10.bin'), at('claude-v1.bin')], { encoding: 'utf8' }).trim());
+if (!fs.readFileSync(at('zalivka.ps1'), 'utf8').includes(require('node:crypto').createHash('sha256').update(fs.readFileSync(at('claude-v1.bin'))).digest('hex'))) console.log('ВНИМАНИЕ: прошивка изменилась. Прогони проверки и впиши новую сумму в zalivka.ps1');

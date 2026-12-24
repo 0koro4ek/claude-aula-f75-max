@@ -1,0 +1,10 @@
+# код AULA и всё, что из него собирается
+*.bin
+*.exe
+# личное и временное
+bindy.json
+memory.json
+issledovanie.md
+proshivka/komandy.json
+proshivka/film.json
+__pycache__/
