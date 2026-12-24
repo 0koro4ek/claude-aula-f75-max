@@ -9,7 +9,8 @@ for (let s = 0; s < 1200; s += 0.5) { const m = t.next(day(s), s * 1000); if (m)
 // прочитано или нет: a открыт давно, b открыт только что
 const fs = require('node:fs'), path = require('node:path'), { Chats } = require('./chitano.cjs'), { now } = require('./state.cjs'), tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'aula-')), app = path.join(tmp, 'app'), root = path.join(tmp, 'talks'); fs.mkdirSync(app); fs.mkdirSync(path.join(root, 'p'), { recursive: true });
 let tick = 0; const put = (p, body) => { fs.writeFileSync(p, body); const m = (T + ++tick * 10) / 1000; fs.utimesSync(p, m, m); }, chat = (id, focus, more) => put(path.join(app, `local_${id}.json`), JSON.stringify({ sessionId: 'local_' + id, cliSessionId: id, lastFocusedAt: T - focus * 6e4, lastTurnEdgeAt: T, ...more })), says = (id, ...l) => put(path.join(root, 'p', id + '.jsonl'), l.join('\n') + '\n');
-const fresh = () => new Chats(T - 600 * 6e4, () => [app]), see = (c, at = false, t = T) => { c.scanned = -1e9; c.look(t, at); return now(c, root, t); };
+const { Journal } = require('./zhurnal.cjs'), log1 = path.join(tmp, 'main.log'), stamp = (t) => { const d = new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString(); return d.slice(0, 10) + ' ' + d.slice(11, 19) + ' [info] '; }, writes = (t, s) => fs.appendFileSync(log1, stamp(t) + s + '\n'); fs.writeFileSync(log1, '');
+const fresh = () => new Chats(T - 600 * 6e4, () => [app], new Journal(() => log1)), see = (c, at = false, t = T) => { c.scanned = -1e9; c.look(t, at); return now(c, root, t); };
 try {
   chat('a', 60); chat('b', 1); says('a', row('assistant', text, 5, 'end_turn')); says('b', row('assistant', text, 5, 'end_turn')); let c = fresh();
   assert.equal(see(c), 'news'); chat('a', 0); assert.equal(see(c), 'sleep'); // открыл чат: «новое» убралось
@@ -17,6 +18,10 @@ try {
   says('b', row('user', 'привет', 0.1)); assert.equal(see(c, true), 'work'); says('a', row('assistant', text, -9, 'end_turn')); assert.equal(see(c, false, T + 6e5), 'news'); // непрочитанное важнее работы
   chat('b', 0, { standingAsk: { id: 'q' } }); says('b', w, r, e); assert.equal(see(c, true), 'ask'); chat('b', 0, { standingAsk: null }); chat('a', -9); assert.equal(see(c), 'sleep'); // вопрос держится и после прочтения, пока не ответят или не снимут
   chat('a', 60, { isArchived: true }); says('a', row('assistant', use('AskUserQuestion'), 1, 'tool_use')); says('script', row('assistant', text, 1, 'end_turn')); assert.equal(see(c), 'sleep'); // архив и скрипты молчат
-  assert.equal(see(new Chats(T, () => [app])), 'sleep'); assert.equal(now(undefined, root, T), 'ask');
+  assert.equal(see(new Chats(T, () => [app], new Journal(() => log1))), 'sleep');
+  // разрешение: появилось, дали, отменили, осталось от прошлого хода, журнал начали заново
+  const need = (n, t = T + 1e3) => writes(t, `Emitted tool permission request ${n} for Bash in session local_b`); says('b', row('assistant', use('Bash'), 0, 'tool_use')); chat('b', 0); c = fresh(); assert.equal(see(c), 'work'); need('r-1'); assert.equal(see(c), 'ask'); writes(T, 'Received permission response for r-1: once (tool: Bash)'); assert.equal(see(c), 'work');
+  need('r-2'); need('r-3'); writes(T, 'Permission request r-2 for Bash aborted'); assert.equal(see(c), 'ask'); writes(T, 'Permission request r-3 for Bash aborted'); assert.equal(see(c), 'work'); need('r-4', T - 6e4); assert.equal(see(c), 'work'); fs.writeFileSync(log1, ''); see(c); need('r-5'); assert.equal(see(c), 'ask'); assert.equal(see(fresh()), 'ask'); writes(T, 'Starting app {'); assert.equal(see(c), 'work');
+  fs.writeFileSync(log1, ''); says('b', row('assistant', use('mcp__ccd_session__start_session'), 1, 'tool_use')); assert.equal(see(fresh()), 'ask'); fs.rmSync(path.join(root, 'p', 'b.jsonl')); assert.equal(now(undefined, root, T), 'ask');
 } finally { fs.rmSync(tmp, { recursive: true }); }
 const b = blob(); assert.equal(b.length, 129 * 4096); assert.equal(b[0], 4); let n = 0; for (const id of ORDER) { const { from, count, delay } = part(id), p = packet(id); assert.equal(from, n); n += count; assert.ok(delay >= 15 && delay <= 250); assert.equal(p.length, 64); assert.deepEqual([p[2], p[3], p[4], p[5], p[6]], [0xc5, 1, from, count, delay]); } assert.equal(n, 16); console.log('Всё хорошо');
