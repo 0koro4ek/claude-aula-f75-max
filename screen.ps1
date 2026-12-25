@@ -35,7 +35,7 @@ public static class Screen {
   }
   public static string Upload(byte[] d) {
     int pages = d.Length / 4096, frames = d.Length > 0 ? d[0] : 0;
-    if (d.Length == 0 || d.Length % 4096 != 0 || frames < 1 || frames > 24 || pages < (256 + frames * 32768 + 4095) / 4096 || pages > 193) return "bad file"; // кадров в файле бывает больше, чем в заголовке: там остальные состояния; за пределами 255 кадров лежит меню самой клавиатуры
+    if (d.Length == 0 || d.Length % 4096 != 0 || frames < 1 || frames > 24 || pages < (256 + frames * 32768 + 4095) / 4096 || pages > 1793) return "bad file"; // кадров в файле бывает больше, чем в заголовке: там остальные состояния; 1793 страницы это 224 кадра, дальше команда не достаёт, а за 255 лежит меню самой клавиатуры
     cmd = Open("vid_0c45&pid_800a&mi_03", 0); var h = Open("vid_0c45&pid_800a&mi_02", 0x40000000); if (cmd == null || h == null) return "no keyboard";
     using (var f = new FileStream(h, FileAccess.ReadWrite, 1, true)) {
       int s = Ask(0x18, 0, 0); if (s != 1) return "begin " + s; s = Ask(0x72, 1, pages); if (s != 1) return "header " + s;

@@ -1,4 +1,4 @@
-// Что ты уже прочитал. Приложение Claude само записывает, когда ты открывал каждый чат. Только читаем, ничего в этих записях не меняем.
+// Что ты уже прочитал. Приложение Claude само пишет в журнал, когда ты открыл какой чат. Только читаем, ничего в этих записях не меняем.
 //   Чат прочитан, если ты открыл его после ответа или ответ пришёл, пока чат был перед глазами (окно приложения впереди и ты у компьютера).
 //   Формат записей внутренний: если он поменяется, «новое» будет гаснуть по времени, как без приложения.
 const fs = require('node:fs'), path = require('node:path'), { spawn } = require('node:child_process'), { Journal } = require('./zhurnal.cjs');
@@ -15,20 +15,21 @@ class Chats {
     for (const dir of this.find()) for (const n of names(dir)) if (/^local_.*\.json$/.test(n)) {
       const p = path.join(dir, n); try {
         const { mtimeMs } = fs.statSync(p); let c = this.files.get(p);
-        if (c?.mtimeMs !== mtimeMs) { const o = JSON.parse(fs.readFileSync(p, 'utf8')); c = { mtimeMs, id: o.sessionId, talk: o.cliSessionId, archived: o.isArchived === true, focus: o.lastFocusedAt || 0, edge: o.lastTurnEdgeAt || 0, asks: !!o.standingAsk?.id }; this.files.set(p, c); }
+        if (c?.mtimeMs !== mtimeMs) { const o = JSON.parse(fs.readFileSync(p, 'utf8')); c = { mtimeMs, id: o.sessionId, talk: o.cliSessionId, archived: o.isArchived === true, focus: o.lastFocusedAt || 0, edge: o.lastTurnEdgeAt || 0 }; this.files.set(p, c); }
         if (c.talk) this.byTalk.set(c.talk, c);
       } catch {} // файл как раз переписывают: остаётся то, что прочтём через секунду
     }
   }
   // atScreen: приложение впереди и ты у компьютера, значит чат, открытый последним, ты сейчас видишь
-  look(t, atScreen) { this.scan(t); if (!atScreen) return; let top; for (const c of this.byTalk.values()) if (!c.archived && c.focus && (!top || c.focus > top.focus)) top = c; if (top) this.read.set(top.id, Math.max(t, this.read.get(top.id) || 0)); }
-  isRead(c, at) { return Math.max(this.start, c.focus, this.read.get(c.id) || 0) >= at; }
+  look(t, atScreen) {
+    this.scan(t); this.t = t; if (!atScreen) return; let top; if (this.journal.front) top = { id: this.journal.front.chat }; else for (const c of this.byTalk.values()) if (!c.archived && c.focus && (!top || c.focus > top.focus)) top = c; if (top) this.read.set(top.id, Math.max(t, this.read.get(top.id) || 0));
+  }
+  isRead(c, at) { return Math.max(this.start, c.focus, this.journal.opened(c.id, this.t), this.read.get(c.id) || 0) >= at; }
   // поправка к тому, что видно по записи разговора: s { state, at }
   fix(talk, s) {
     if (!this.byTalk.size) return s.state; const c = this.byTalk.get(talk);
     if (!c) return s.state === 'news' ? 'sleep' : s.state; if (c.archived) return 'sleep'; if (this.journal.asks(c.id, c.edge)) return 'ask'; // не чат приложения (скрипт, терминал): «прочитано» узнать не у кого
-    const state = s.state === 'ask' && s.ended && !c.asks && c.edge >= s.at ? 'news' : s.state; // вопрос в конце ответа сняли в приложении
-    return state === 'news' && this.isRead(c, s.at) ? 'sleep' : state;
+    return s.state === 'news' && this.isRead(c, s.at) ? 'sleep' : s.state; // вопрос держится и прочитанный, пока ты не напишешь в этот чат
   }
 }
 // спрашивает у Windows, впереди ли окно приложения и давно ли ты трогал мышь или клавиши. Возвращает функцию: смотришь ли ты сейчас

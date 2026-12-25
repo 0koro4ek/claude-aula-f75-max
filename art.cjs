@@ -1,4 +1,4 @@
-// Картинки для экранчика: Клод в пяти состояниях. Рисуем на поле 64 на 64 и увеличиваем вдвое, экран 128 на 128.
+// Картинки для экранчика: Клод во всех состояниях. Рисуем на поле 64 на 64 и увеличиваем вдвое, экран 128 на 128.
 // Новое состояние = ещё одна запись в STATES: ms на кадр, сколько кадров, draw(q, i) рисует кадр i. Все состояния заливаются один раз, дальше переключаются командой без записи.
 const FONT = require('./letters.json'), N = 64;
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -17,6 +17,13 @@ function claude(q, x, y, { eyes = 'open', arms = [0, 0], step = 0, low = 0, skin
   q.r(x, y, 29, 18, O); q.r(x, y, 29, 2, L); q.r(x, y + 15, 29, 3, D);
   if (eyes === 'tired') { for (const a of [7, 19]) { q.r(x + a - 1, y + 7, 5, 1, K); q.r(x + a, y + 8, 3, 2, K); } } else if (eyes === 'shut') { q.r(x + 6, y + 8, 5, 1, K); q.r(x + 18, y + 8, 5, 1, K); } else { const u = eyes === 'up' ? -2 : eyes === 'down' ? 2 : 0; for (const a of [7, 19]) { q.r(x + a, y + 5 + u, 3, 5, K); q.r(x + a, y + 5 + u, 1, 1, '#ffffff'); } }
 }
+// маленький Клод и его ноутбук, для сцен, где их трое. arms: на сколько поднята каждая рука; step: идёт, какие ноги приподняты
+const SEATS = [[24, 6], [42, 31], [7, 31]];
+function mini(q, x, y, arms, step = 0) {
+  if (step) for (const [k, a] of [1, 4, 9, 12].entries()) q.r(x + a, y + 10, 2, k % 2 === step - 1 ? 2 : 3, D);
+  q.r(x, y, 15, 10, O); q.r(x, y, 15, 1, L); if (step) q.r(x, y + 9, 15, 1, D); q.r(x + 3, y + 3, 2, 3, K); q.r(x + 10, y + 3, 2, 3, K); q.r(x - 2, y + 6 - arms[0], 3, 3, O); q.r(x + 14, y + 6 - arms[1], 3, 3, O);
+}
+const laptop = (q, x, y) => { q.r(x - 1, y + 9, 17, 7, '#3a4a58'); q.r(x - 1, y + 9, 17, 1, '#8aa0b0'); q.r(x + 6, y + 11, 3, 3, O); q.r(x - 3, y + 16, 21, 2, '#b0c4d0'); };
 const STATES = {
   work: { ms: 170, frames: 4, draw(q, i) { // стучит по ноутбуку, строчки бегут
     q.r(0, 0, 64, 64, '#0c7a3c'); const C = ['#b8ffd0', '#4fd884', '#e8ffe8', '#2fb866'];
@@ -44,9 +51,21 @@ const STATES = {
     claude(q, 18, 28 + down, { eyes: i < 2 ? 'open' : i < 5 ? 'tired' : 'shut', low: down, arms: [-4 - (down >> 1), -4 - (down >> 1)], skin: ['#b4b0ac', '#d0ccc8', '#7c7874'] });
     if (i > 1 && i < 7) { const y = 25 + (i - 2) * 4; q.r(51, y, 2, 1, '#e8f4ff'); q.r(50, y + 1, 4, 3, '#e8f4ff'); q.r(51, y + 4, 2, 1, '#e8f4ff'); } q.text('ЛИМИТ', 54, '#ffffff', '#24282c');
   } },
+  full: { ms: 180, frames: 4, draw(q, i) { // лимит обновился: полная батарейка, прыгает
+    q.r(0, 0, 64, 64, '#00a8b8'); const up = [0, 3, 5, 3][i]; q.r(17, 3, 28, 14, '#04343c'); q.r(45, 7, 3, 6, '#04343c'); q.r(19, 5, 24, 10, '#e0fcff'); for (let n = 0; n < 4; n++) q.r(20 + n * 6, 6, 4, 8, n <= i ? '#20d048' : '#a8e0e0');
+    q.r(20, 51, 24 - up, 1, '#007480'); claude(q, 18, 30 - up, { eyes: 'up', arms: [6 + up, 6 + up] }); q.text('Я ТУТ!', 54, '#ffffff', '#04343c');
+  } },
+  team: { ms: 170, frames: 4, draw(q, i) { // вторая сцена к work: работа затянулась, трое стучат по ноутбукам
+    q.r(0, 0, 64, 64, '#0c7a3c'); for (const [n, [x, y]] of SEATS.entries()) { const a = (i + n) % 2; mini(q, x, y + a, [a ? 1 : -1, a ? -1 : 1]); laptop(q, x, y); } q.text('РАБОТАЮ', 54, '#ffffff', '#043818');
+  } },
+  dance: { ms: 120, frames: 8, draw(q, i) { // те же трое меняются местами по кругу. Отрезок это треть круга: Клоды одинаковые, дальше всё повторяется
+    q.r(0, 0, 64, 64, '#0c7a3c'); const all = SEATS.map(([x, y]) => ({ y: y + 18, draw: () => laptop(q, x, y) }));
+    for (let n = 0; n < 3; n++) { const w = (-90 + 120 * n + 120 * i / 8) * Math.PI / 180, x = 24.5 + 17.5 * Math.cos(w) / Math.cos(Math.PI / 6), y = 22.7 + 16.7 * Math.sin(w) - i % 2; all.push({ y: y + 13, draw: () => mini(q, x, y, [i % 2 ? 2 : 0, i % 2 ? 0 : 2], 1 + i % 2) }); }
+    all.sort((a, b) => a.y - b.y).forEach((o) => o.draw()); q.text('РАБОТАЮ', 54, '#ffffff', '#043818');
+  } },
 };
 const frames = (id) => Array.from({ length: STATES[id].frames }, (_, i) => { const q = new Pix('#000000'); STATES[id].draw(q, i); return q.d; });
-const ORDER = ['sleep', 'work', 'ask', 'news', 'limit']; // новое дописывать в конец: у залитых кадров не сдвинутся места; порядок отрезков в памяти экранчика; первый клавиатура играет сама, пока компьютер не сказал другого
+const ORDER = ['sleep', 'work', 'ask', 'news', 'limit', 'full', 'team', 'dance']; // новое дописывать в конец: у залитых кадров не сдвинутся места; порядок отрезков в памяти экранчика; первый клавиатура играет сама, пока компьютер не сказал другого
 const MS = {}; for (const id of ORDER) MS[id] = STATES[id].ms;
 // файл для экранчика, один на все состояния: 256 байт заголовка (сколько кадров у первого отрезка, задержки по 2 мс), дальше все кадры RGB565 подряд, хвост дополнен до целой страницы 4096
 function blob() {

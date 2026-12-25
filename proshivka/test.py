@@ -78,8 +78,18 @@ def junk(seed):
     for k in range(40):
         q = r.random(); nid = r.choice(list(CMD)); send(c, CMD[nid]['packet' if q < .8 else 'soft']); cur = nid; loop(c, r.randrange(3, 60)); c.draws.clear(); loop(c, 260); assert full(c) and set(full(c)) <= set(seg(cur)), (k, cur)
     assert c.mcu == c.spi == 0; return 100
+# 4. вторая сцена целиком: работаю, трое стучат, ходят по кругу, снова работаю. Команды в те же мгновения, что шлёт main.cjs. Прошивка начинает отрезок со второго кадра и кончает первым
+def scene(_):
+    c = fresh(12); c.put(UI + 7, b'\x08'); w = (c.mcu, c.spi); film, now = [], 0; one = lambda id: CMD[id]['delay'] * CMD[id]['count']
+    for id, laps in (('work', 4), ('team', 6), ('dance', 6), ('work', 4)):
+        m = len(c.draws); send(c, CMD[id]['packet']); got = []
+        for k in range(laps * one(id)):
+            n = len(c.draws); loop(c, 1); got += [(now + k, d[4]) for d in c.draws[n:] if d[:4] == (0, 0, 128, 128)]
+        now += laps * one(id); n = runs(id, [a for _, a in got]); assert got[0][1] == seg(id)[1] and got[-1][1] == seg(id)[0] and abs(n - laps * CMD[id]['count']) <= 1, (id, n); film += [(t * 2, (a - 0x500100) // 32768) for t, a in got]
+    assert (c.mcu, c.spi) == w; return film, now * 2
 if __name__ == '__main__':
     with mp.Pool(4) as p:
-        A = p.map_async(same, [(1, list(range(i, 256, 16))) for i in range(16)], 1); B = p.map_async(junk, range(6), 1); L = p.map_async(life, [0], 1)
+        A = p.map_async(same, [(1, list(range(i, 256, 16))) for i in range(16)], 1); B = p.map_async(junk, range(6), 1); L = p.map_async(life, [0], 1); S = p.map_async(scene, [0], 1)
         out, film = L.get()[0]; print('\n'.join(out)); print('мусор и случайные переключения:', sum(B.get())); print('сравнение с заводской, одинаково:', sum(A.get()))
+        film2, ms = S.get()[0]; print('вторая сцена целиком: %d кадров за %.1f с, каждый круг доигран до конца' % (len(film2), ms / 1000)); json.dump([film2, ms], open(os.path.join(H, 'scena.json'), 'w'))
         json.dump(film, open(os.path.join(H, 'film.json'), 'w'))
