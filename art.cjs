@@ -1,4 +1,4 @@
-// Картинки для экранчика: Клод в четырёх состояниях. Рисуем на поле 64 на 64 и увеличиваем вдвое, экран 128 на 128.
+// Картинки для экранчика: Клод в пяти состояниях. Рисуем на поле 64 на 64 и увеличиваем вдвое, экран 128 на 128.
 // Новое состояние = ещё одна запись в STATES: ms на кадр, сколько кадров, draw(q, i) рисует кадр i. Все состояния заливаются один раз, дальше переключаются командой без записи.
 const FONT = require('./letters.json'), N = 64;
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -8,14 +8,14 @@ class Pix {
   disc(x, y, a, c) { for (let j = -a; j <= a; j++) for (let i = -a; i <= a; i++) if (i * i + j * j <= a * a + 1) this.r(x + i, y + j, 1, 1, c); }
   text(s, y, c, sh = '#0a0608') { let x = Math.round((N - s.length * 6 + 1) / 2); for (const ch of s) { (FONT[ch] || []).forEach((col, i) => { for (let j = 0; j < 8; j++) if (col >> j & 1) { this.r(x + i, y + j + 1, 1, 1, sh); this.r(x + i, y + j, 1, 1, c); } }); x += 6; } }
 }
-const O = '#d97757', L = '#f0a080', D = '#a04c34', K = '#1c1014';
-// сам Клод: x, y верх туловища. eyes: open, shut, up; arms: на сколько пикселей поднята левая и правая рука; step: какие ноги приподняты
-function claude(q, x, y, { eyes = 'open', arms = [0, 0], step = 0, low = 0 } = {}) {
+const O = '#d97757', L = '#f0a080', D = '#a04c34', K = '#1c1014', ORANGE = [O, L, D];
+// сам Клод: x, y верх туловища. eyes: open, shut, up; arms: на сколько пикселей поднята левая и правая рука; step: какие ноги приподняты; skin: цвет, свет, тень
+function claude(q, x, y, { eyes = 'open', arms = [0, 0], step = 0, low = 0, skin: [O, L, D] = ORANGE } = {}) {
   for (const [i, a] of [3, 8, 18, 23].entries()) q.r(x + a, y + 17, 3, 5 - low - (step && i % 2 === step - 1 ? 2 : 0), D);
   q.r(x - 4, y + 8 - arms[0], 5, 5, O); q.r(x + 28, y + 8 - arms[1], 5, 5, O); q.r(x - 4, y + 8 - arms[0], 5, 1, L); q.r(x + 28, y + 8 - arms[1], 5, 1, L);
   for (const [a, up] of [[x - 4, arms[0]], [x + 28, arms[1]]]) if (up > 5) q.r(a, y + 8 - up, 5, up + 3, O); // поднятая рука растёт от плеча
   q.r(x, y, 29, 18, O); q.r(x, y, 29, 2, L); q.r(x, y + 15, 29, 3, D);
-  if (eyes === 'shut') { q.r(x + 6, y + 8, 5, 1, K); q.r(x + 18, y + 8, 5, 1, K); } else { const u = eyes === 'up' ? -2 : eyes === 'down' ? 2 : 0; for (const a of [7, 19]) { q.r(x + a, y + 5 + u, 3, 5, K); q.r(x + a, y + 5 + u, 1, 1, '#ffffff'); } }
+  if (eyes === 'tired') { for (const a of [7, 19]) { q.r(x + a - 1, y + 7, 5, 1, K); q.r(x + a, y + 8, 3, 2, K); } } else if (eyes === 'shut') { q.r(x + 6, y + 8, 5, 1, K); q.r(x + 18, y + 8, 5, 1, K); } else { const u = eyes === 'up' ? -2 : eyes === 'down' ? 2 : 0; for (const a of [7, 19]) { q.r(x + a, y + 5 + u, 3, 5, K); q.r(x + a, y + 5 + u, 1, 1, '#ffffff'); } }
 }
 const STATES = {
   work: { ms: 170, frames: 4, draw(q, i) { // стучит по ноутбуку, строчки бегут
@@ -38,9 +38,15 @@ const STATES = {
     claude(q, 16, 28 + [0, 1, 1, 0][i], { eyes: 'shut', low: [0, 1, 1, 0][i], arms: [-4, -4] });
     for (let n = 0; n <= Math.min(i, 2); n++) { const x = 44 + n * 5, y = 22 - n * 7, s = 3 + n; q.r(x, y, s, 1, '#c0d0ff'); for (let j = 1; j < s - 1; j++) q.r(x + s - 1 - j, y + j, 1, 1, '#c0d0ff'); q.r(x, y + s - 1, s, 1, '#c0d0ff'); } q.text('СПЛЮ', 54, '#a8b8ff', '#040828');
   } },
+  limit: { ms: 220, frames: 8, draw(q, i) { // сел вместе с батарейкой: выцвел, оседает, вздрагивает. Цветная тут одна красная полоска
+    q.r(0, 0, 64, 64, '#8c9298'); q.r(0, 50, 64, 14, '#70767c'); const down = [0, 0, 1, 2, 3, 4, 4, 4][i], on = i % 4 < 2;
+    q.r(17, 4, 28, 16, '#24282c'); q.r(45, 9, 3, 6, '#24282c'); q.r(19, 6, 24, 12, '#d4d8dc'); q.r(20, 7, 5, 10, on ? '#ff1c1c' : '#a8acb0'); if (on) q.r(20, 7, 5, 2, '#ff8a80');
+    claude(q, 18, 28 + down, { eyes: i < 2 ? 'open' : i < 5 ? 'tired' : 'shut', low: down, arms: [-4 - (down >> 1), -4 - (down >> 1)], skin: ['#b4b0ac', '#d0ccc8', '#7c7874'] });
+    if (i > 1 && i < 7) { const y = 25 + (i - 2) * 4; q.r(51, y, 2, 1, '#e8f4ff'); q.r(50, y + 1, 4, 3, '#e8f4ff'); q.r(51, y + 4, 2, 1, '#e8f4ff'); } q.text('ЛИМИТ', 54, '#ffffff', '#24282c');
+  } },
 };
 const frames = (id) => Array.from({ length: STATES[id].frames }, (_, i) => { const q = new Pix('#000000'); STATES[id].draw(q, i); return q.d; });
-const ORDER = ['sleep', 'work', 'ask', 'news']; // порядок отрезков в памяти экранчика; первый клавиатура играет сама, пока компьютер не сказал другого
+const ORDER = ['sleep', 'work', 'ask', 'news', 'limit']; // новое дописывать в конец: у залитых кадров не сдвинутся места; порядок отрезков в памяти экранчика; первый клавиатура играет сама, пока компьютер не сказал другого
 const MS = {}; for (const id of ORDER) MS[id] = STATES[id].ms;
 // файл для экранчика, один на все состояния: 256 байт заголовка (сколько кадров у первого отрезка, задержки по 2 мс), дальше все кадры RGB565 подряд, хвост дополнен до целой страницы 4096
 function blob() {
@@ -52,4 +58,6 @@ function blob() {
 const part = (id) => { let from = 0; for (const o of ORDER) { if (o === id) break; from += STATES[o].frames; } return { from, count: STATES[id].frames, delay: MS[id] / 2 }; };
 // 64 байта новой команды прошивки: метка C5, показать ли страницу, если открыта другая, отрезок и задержки
 const packet = (id, force = true) => { const { from, count, delay } = part(id), b = Buffer.alloc(64); b[2] = 0xc5; b[3] = force ? 1 : 0; b[4] = from; b[5] = count; b.fill(delay, 6, 6 + count); return b; };
-module.exports = { STATES, ORDER, frames, blob, part, packet, N };
+// залиты ли кадры этого состояния: screen.ps1 после заливки пишет в zalito.txt, сколько страниц ушло. Нет файла: первые 16 кадров. Незалитое показывать нельзя, там мусор
+const ready = (id, file = require('node:path').join(__dirname, 'zalito.txt')) => { let n = 16; try { n = Math.floor((+require('node:fs').readFileSync(file, 'utf8') * 4096 - 256) / 32768) || 16; } catch {} const { from, count } = part(id); return from + count <= n; };
+module.exports = { STATES, ORDER, frames, blob, part, packet, ready, N, Pix, claude, O };

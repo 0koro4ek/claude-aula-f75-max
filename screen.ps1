@@ -53,4 +53,6 @@ public static class Screen {
 # программа света клавиш и заливка не говорят с клавиатурой одновременно
 $mine = New-Object System.Threading.Mutex($false, 'Local\AulaF75Screen'); $game = $null
 if ([System.Threading.Mutex]::TryOpenExisting('Local\AulaF75Game', [ref]$game)) { 'game'; exit }
-[Screen]::Upload([IO.File]::ReadAllBytes($File)); [Environment]::Exit(0)
+$r = [Screen]::Upload([IO.File]::ReadAllBytes($File)); $r
+if ($r -match '^ok (\d+)') { [IO.File]::WriteAllText("$PSScriptRoot\zalito.txt", $Matches[1]) } # по нему main.cjs знает, какие состояния уже в клавиатуре
+[Environment]::Exit(0)
