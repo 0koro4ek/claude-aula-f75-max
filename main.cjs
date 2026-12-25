@@ -3,8 +3,9 @@
 //   node main.cjs --stop  остановить запущенную
 //   node main.cjs --go    по-настоящему: шлёт короткую команду, в память клавиатуры ничего не пишется
 const path = require('node:path'), { spawn } = require('node:child_process'), { STATES, packet, ready } = require('./art.cjs'), { now } = require('./state.cjs'), { Chats, screen } = require('./chitano.cjs');
-const HOLD = { ask: 1e3, news: 2e3, limit: 2e3, full: 2e3, work: 1e3, team: 0, dance: 0, sleep: 8e3 }, REMIND = 30e3; // HOLD: сколько состояние должно продержаться; REMIND: как часто напоминать на случай, если клавиатуру переподключили
+const HOLD = { rage: 1e3, urge: 1e3, ask: 1e3, news: 2e3, limit: 2e3, full: 2e3, work: 1e3, team: 0, dance: 0, sleep: 8e3 }, REMIND = 30e3; // HOLD: сколько состояние должно продержаться; REMIND: как часто напоминать на случай, если клавиатуру переподключили
 const LONG = 180e3, EVERY = 60e3, SCENE = [['team', 6], ['dance', 6]].map(([id, n]) => [id, n * STATES[id].ms * STATES[id].frames]); // работа дольше LONG: каждую EVERY вторая сцена, шесть раз постучали и два полных круга прошли
+const PLAIN = { rage: 'ask', urge: 'ask', team: 'work', dance: 'work' }; // чем заменить состояние, пока его кадры не залиты
 class Mix {
   next(state, t) {
     if (state !== 'work') { this.since = null; return state; } this.since ??= t; let d = t - this.since - LONG; if (d < 0) return state; d %= EVERY;
@@ -24,7 +25,7 @@ function bridge() {
 }
 function watch(send, turn = new Turn(), say = (s) => console.log(new Date().toLocaleTimeString('ru'), s)) {
   let busy = false, told = ''; const chats = new Chats(), mix = new Mix(), atScreen = screen(); let s, looked = 0; // разговоры смотрим дважды в секунду, а сцены меняем точнее, чтобы круг кончался вовремя
-  const state = () => { const t = Date.now(); if (t - looked >= 500) { looked = t; chats.look(t, atScreen()); s = now(chats); } const m = mix.next(s, t); return ready('dance') ? m : ready(s) ? s : 'sleep'; }; say('слежу, сейчас: ' + state());
+  const state = () => { const t = Date.now(); if (t - looked >= 500) { looked = t; chats.look(t, atScreen()); s = now(chats); } const m = mix.next(s, t); return ready(m) ? m : PLAIN[m] || 'sleep'; }; say('слежу, сейчас: ' + state());
   return setInterval(async () => { if (busy) return; const m = turn.next(state(), Date.now()); if (!m) return; busy = true; const was = turn.on, r = await send(m); turn.done(m.id, Date.now(), r === 'ok'); busy = false; if (r === 'ok' ? was !== m.id : r !== told) say(r === 'ok' ? 'на экранчике: ' + m.id : { none: 'клавиатуры на проводе нет', busy: 'клавиатура занята' }[r] || r); told = r; }, 50);
 }
 if (require.main === module) { const how = process.argv[2]; const net = require('node:net'), PIPE = '\\\\.\\pipe\\claude-aula'; // по этому имени видно, что программа уже запущена, и по нему же её просят закончить

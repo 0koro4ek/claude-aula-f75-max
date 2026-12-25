@@ -28,7 +28,7 @@ class Chats {
   // поправка к тому, что видно по записи разговора: s { state, at }
   fix(talk, s) {
     if (!this.byTalk.size) return s.state; const c = this.byTalk.get(talk);
-    if (!c) return s.state === 'news' ? 'sleep' : s.state; if (c.archived) return 'sleep'; if (this.journal.asks(c.id, c.edge)) return 'ask'; // не чат приложения (скрипт, терминал): «прочитано» узнать не у кого
+    if (!c) return s.state === 'news' ? 'sleep' : s.state; if (c.archived) return 'sleep'; const since = this.journal.asks(c.id, c.edge); if (since) { s.at = since; return 'ask'; } // не чат приложения (скрипт, терминал): «прочитано» узнать не у кого
     return s.state === 'news' && this.isRead(c, s.at) ? 'sleep' : s.state; // вопрос держится и прочитанный, пока ты не напишешь в этот чат
   }
 }

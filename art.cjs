@@ -24,6 +24,7 @@ function mini(q, x, y, arms, step = 0) {
   q.r(x, y, 15, 10, O); q.r(x, y, 15, 1, L); if (step) q.r(x, y + 9, 15, 1, D); q.r(x + 3, y + 3, 2, 3, K); q.r(x + 10, y + 3, 2, 3, K); q.r(x - 2, y + 6 - arms[0], 3, 3, O); q.r(x + 14, y + 6 - arms[1], 3, 3, O);
 }
 const laptop = (q, x, y) => { q.r(x - 1, y + 9, 17, 7, '#3a4a58'); q.r(x - 1, y + 9, 17, 1, '#8aa0b0'); q.r(x + 6, y + 11, 3, 3, O); q.r(x - 3, y + 16, 21, 2, '#b0c4d0'); };
+const brows = (q, x, y) => { for (let n = 0; n < 4; n++) { q.r(x + 6 + n, y + 3 + (n >> 1), 2, 2, K); q.r(x + 21 - n, y + 3 + (n >> 1), 2, 2, K); } }; // сердитые брови
 const STATES = {
   work: { ms: 170, frames: 4, draw(q, i) { // стучит по ноутбуку, строчки бегут
     q.r(0, 0, 64, 64, '#0c7a3c'); const C = ['#b8ffd0', '#4fd884', '#e8ffe8', '#2fb866'];
@@ -55,6 +56,17 @@ const STATES = {
     q.r(0, 0, 64, 64, '#00a8b8'); const up = [0, 3, 5, 3][i]; q.r(17, 3, 28, 14, '#04343c'); q.r(45, 7, 3, 6, '#04343c'); q.r(19, 5, 24, 10, '#e0fcff'); for (let n = 0; n < 4; n++) q.r(20 + n * 6, 6, 4, 8, n <= i ? '#20d048' : '#a8e0e0');
     q.r(20, 51, 24 - up, 1, '#007480'); claude(q, 18, 30 - up, { eyes: 'up', arms: [6 + up, 6 + up] }); q.text('Я ТУТ!', 54, '#ffffff', '#04343c');
   } },
+  urge: { ms: 230, frames: 4, draw(q, i) { // две минуты без ответа: хмурится и топает
+    q.r(0, 0, 64, 64, '#e86400'); q.disc(32, 34, 25, '#ffc050'); const up = i % 2;
+    q.r(19, 3 - up, 26, 17, '#ffffff'); q.r(30, 20 - up, 4, 3, '#ffffff'); q.r(23, 6 - up, 8, 2, '#d8442a'); q.r(29, 8 - up, 3, 4, '#d8442a'); q.r(26, 11 - up, 3, 3, '#d8442a'); q.r(26, 16 - up, 3, 2, '#d8442a'); q.r(37, 6 - up, 3, 8, '#d8442a'); q.r(37, 16 - up, 3, 2, '#d8442a');
+    claude(q, 18, 29, { arms: [-1, i % 2 ? 4 : 1], step: i % 2 ? 1 : 0 }); brows(q, 18, 29); q.r(0, 53, 64, 11, '#e86400'); q.text('НУ ЖЕ!', 54, '#ffffff', '#5a2000');
+  } },
+  rage: { ms: 130, frames: 4, draw(q, i) { // пять минут без ответа: побагровел, трясётся, пар из ушей
+    q.r(0, 0, 64, 64, '#b80c0c'); q.disc(32, 34, 25 + i % 2, '#ff9a1c'); const s = [-2, 1, 2, -1][i], up = i % 2, x = 18 + s, y = 28 + up;
+    q.r(22, 1 + up, 20, 19, '#ffffff'); q.r(30, 20 + up, 4, 3, '#ffffff'); for (const a of [26, 34]) { q.r(a, 4 + up, 4, 8, '#b80c0c'); q.r(a, 14 + up, 4, 3, '#b80c0c'); }
+    for (const [a, d] of [[12, -1], [51, 1]]) for (let n = 0; n < 3; n++) { const k = (n * 4 + i * 3) % 12; q.disc(a + d * (k >> 1), 25 - k, k < 5 ? 1 : 2, '#ffffff'); }
+    claude(q, x, y, { arms: i % 2 ? [14, 7] : [7, 14], step: 1 + i % 2, skin: ['#dc3c28', '#ff8468', '#8c1c10'] }); brows(q, x, y); q.r(x + 8, y + 11, 13, 4, K); for (let n = 0; n < 4; n++) q.r(x + 9 + n * 3, y + 11 + n % 2 * 2, 2, 2, '#ffffff'); q.r(0, 53, 64, 11, '#b80c0c'); q.text('ОТВЕТЬ!', 54, '#ffffff', '#4a0404');
+  } },
   team: { ms: 170, frames: 4, draw(q, i) { // вторая сцена к work: работа затянулась, трое стучат по ноутбукам
     q.r(0, 0, 64, 64, '#0c7a3c'); for (const [n, [x, y]] of SEATS.entries()) { const a = (i + n) % 2; mini(q, x, y + a, [a ? 1 : -1, a ? -1 : 1]); laptop(q, x, y); } q.text('РАБОТАЮ', 54, '#ffffff', '#043818');
   } },
@@ -65,7 +77,7 @@ const STATES = {
   } },
 };
 const frames = (id) => Array.from({ length: STATES[id].frames }, (_, i) => { const q = new Pix('#000000'); STATES[id].draw(q, i); return q.d; });
-const ORDER = ['sleep', 'work', 'ask', 'news', 'limit', 'full', 'team', 'dance']; // новое дописывать в конец: у залитых кадров не сдвинутся места; порядок отрезков в памяти экранчика; первый клавиатура играет сама, пока компьютер не сказал другого
+const ORDER = ['sleep', 'work', 'ask', 'news', 'limit', 'full', 'team', 'dance', 'urge', 'rage']; // новое дописывать в конец: у залитых кадров не сдвинутся места; порядок отрезков в памяти экранчика; первый клавиатура играет сама, пока компьютер не сказал другого
 const MS = {}; for (const id of ORDER) MS[id] = STATES[id].ms;
 // файл для экранчика, один на все состояния: 256 байт заголовка (сколько кадров у первого отрезка, задержки по 2 мс), дальше все кадры RGB565 подряд, хвост дополнен до целой страницы 4096
 function blob() {

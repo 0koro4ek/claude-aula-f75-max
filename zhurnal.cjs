@@ -25,7 +25,7 @@ class Journal {
   }
   // когда чат открывали последний раз
   opened(chat, t) { return this.front?.chat === chat && t - this.front.at >= 1000 ? this.front.at : this.seen.get(chat) || 0; }
-  // просит ли чат разрешение. edge: когда в нём начался или кончился последний ход; запрос из прошлого хода уже никто не ждёт
-  asks(chat, edge) { for (const o of this.open.values()) if (o.chat === chat && o.at + 1000 >= edge) return true; return false; }
+  // с какого времени чат просит разрешение, 0: не просит. edge: когда в нём начался или кончился последний ход; запрос из прошлого хода уже никто не ждёт
+  asks(chat, edge) { for (const o of this.open.values()) if (o.chat === chat && o.at + 1000 >= edge) return o.at; return 0; }
 }
 module.exports = { Journal, journals };
