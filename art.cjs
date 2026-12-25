@@ -15,7 +15,7 @@ function claude(q, x, y, { eyes = 'open', arms = [0, 0], step = 0, low = 0, skin
   q.r(x - 4, y + 8 - arms[0], 5, 5, O); q.r(x + 28, y + 8 - arms[1], 5, 5, O); q.r(x - 4, y + 8 - arms[0], 5, 1, L); q.r(x + 28, y + 8 - arms[1], 5, 1, L);
   for (const [a, up] of [[x - 4, arms[0]], [x + 28, arms[1]]]) if (up > 5) q.r(a, y + 8 - up, 5, up + 3, O); // поднятая рука растёт от плеча
   q.r(x, y, 29, 18, O); q.r(x, y, 29, 2, L); q.r(x, y + 15, 29, 3, D);
-  if (eyes === 'tired') { for (const a of [7, 19]) { q.r(x + a - 1, y + 7, 5, 1, K); q.r(x + a, y + 8, 3, 2, K); } } else if (eyes === 'shut') { q.r(x + 6, y + 8, 5, 1, K); q.r(x + 18, y + 8, 5, 1, K); } else { const u = eyes === 'up' ? -2 : eyes === 'down' ? 2 : 0; for (const a of [7, 19]) { q.r(x + a, y + 5 + u, 3, 5, K); q.r(x + a, y + 5 + u, 1, 1, '#ffffff'); } }
+  if (eyes === 'none') return; if (eyes === 'tired') { for (const a of [7, 19]) { q.r(x + a - 1, y + 7, 5, 1, K); q.r(x + a, y + 8, 3, 2, K); } } else if (eyes === 'shut') { q.r(x + 6, y + 8, 5, 1, K); q.r(x + 18, y + 8, 5, 1, K); } else { const u = eyes === 'up' ? -2 : eyes === 'down' ? 2 : 0; for (const a of [7, 19]) { q.r(x + a, y + 5 + u, 3, 5, K); q.r(x + a, y + 5 + u, 1, 1, '#ffffff'); } }
 }
 // маленький Клод и его ноутбук, для сцен, где их трое. arms: на сколько поднята каждая рука; step: идёт, какие ноги приподняты
 const SEATS = [[24, 6], [42, 31], [7, 31]];
@@ -67,6 +67,15 @@ const STATES = {
     for (const [a, d] of [[12, -1], [51, 1]]) for (let n = 0; n < 3; n++) { const k = (n * 4 + i * 3) % 12; q.disc(a + d * (k >> 1), 25 - k, k < 5 ? 1 : 2, '#ffffff'); }
     claude(q, x, y, { arms: i % 2 ? [14, 7] : [7, 14], step: 1 + i % 2, skin: ['#dc3c28', '#ff8468', '#8c1c10'] }); brows(q, x, y); q.r(x + 8, y + 11, 13, 4, K); for (let n = 0; n < 4; n++) q.r(x + 9 + n * 3, y + 11 + n % 2 * 2, 2, 2, '#ffffff'); q.r(0, 53, 64, 11, '#b80c0c'); q.text('ОТВЕТЬ!', 54, '#ffffff', '#4a0404');
   } },
+  offline: { ms: 340, frames: 6, draw(q, i) { // связь пропала, чат встал: свет погас, в темноте одни глаза, вилка выдернута
+    q.r(0, 0, 64, 64, '#000000'); const G = '#7c848c'; q.r(0, 13, 17, 2, '#3c4248'); q.r(17, 10, 7, 8, G); q.r(24, 11, 4, 2, G); q.r(24, 15, 4, 2, G); q.r(38, 9, 9, 10, G); q.r(38, 11, 3, 2, '#000000'); q.r(38, 15, 3, 2, '#000000'); q.r(47, 13, 17, 2, '#3c4248');
+    claude(q, 18, 29, { arms: [-2, -2], skin: ['#2c1c16', '#46302a', '#1a100c'] }); const look = [-1, -1, 0, 1, 1, 0][i], shut = i === 5; for (const a of [7, 19]) { q.r(18 + a, 34, 3, 5, '#2c1c16'); q.r(17 + a + look, shut ? 36 : 34, 4, shut ? 1 : 5, '#ffffff'); if (!shut) q.r(18 + a + look * 2, 36, 2, 2, '#000000'); } q.text('НЕТ СВЯЗИ', 54, '#a8b0b8', '#000000');
+  } },
+  done: { ms: 140, frames: 6, draw(q, i) { // закончил долгую работу: прыгает, сыплется конфетти
+    q.r(0, 0, 64, 64, '#ffffff'); const C = ['#e8283c', '#1c78e8', '#f0a800', '#18a848', '#b020c0']; for (let n = 0; n < 20; n++) q.r(n * 23 % 62, (n * n * 7 + n * 13 + i * 9) % 54, 2, n % 2 ? 2 : 3, C[n % 5]);
+    const up = [0, 3, 6, 7, 5, 2][i], x = 18, y = 30 - up; q.disc(32, 11, 9, '#18a848'); for (let n = 0; n < 4; n++) q.r(27 + n, 10 + n, 2, 3, '#ffffff'); for (let n = 0; n < 6; n++) q.r(31 + n, 12 - n, 2, 3, '#ffffff');
+    claude(q, x, y, { eyes: 'none', arms: [8 + (up >> 1), 8 + (up >> 1)] }); for (const a of [6, 18]) { q.r(x + a, y + 7, 1, 2, K); q.r(x + a + 1, y + 6, 3, 1, K); q.r(x + a + 4, y + 7, 1, 2, K); } q.r(x + 12, y + 10, 5, 2, K); q.r(0, 53, 64, 11, '#ffffff'); q.text('ГОТОВО!', 54, '#0c7a3c', '#d8e8dc');
+  } },
   team: { ms: 170, frames: 4, draw(q, i) { // вторая сцена к work: работа затянулась, трое стучат по ноутбукам
     q.r(0, 0, 64, 64, '#0c7a3c'); for (const [n, [x, y]] of SEATS.entries()) { const a = (i + n) % 2; mini(q, x, y + a, [a ? 1 : -1, a ? -1 : 1]); laptop(q, x, y); } q.text('РАБОТАЮ', 54, '#ffffff', '#043818');
   } },
@@ -77,7 +86,7 @@ const STATES = {
   } },
 };
 const frames = (id) => Array.from({ length: STATES[id].frames }, (_, i) => { const q = new Pix('#000000'); STATES[id].draw(q, i); return q.d; });
-const ORDER = ['sleep', 'work', 'ask', 'news', 'limit', 'full', 'team', 'dance', 'urge', 'rage']; // новое дописывать в конец: у залитых кадров не сдвинутся места; порядок отрезков в памяти экранчика; первый клавиатура играет сама, пока компьютер не сказал другого
+const ORDER = ['sleep', 'work', 'ask', 'news', 'limit', 'full', 'team', 'dance', 'urge', 'rage', 'offline', 'done']; // новое дописывать в конец: у залитых кадров не сдвинутся места; порядок отрезков в памяти экранчика; первый клавиатура играет сама, пока компьютер не сказал другого
 const MS = {}; for (const id of ORDER) MS[id] = STATES[id].ms;
 // файл для экранчика, один на все состояния: 256 байт заголовка (сколько кадров у первого отрезка, задержки по 2 мс), дальше все кадры RGB565 подряд, хвост дополнен до целой страницы 4096
 function blob() {

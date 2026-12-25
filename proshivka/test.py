@@ -54,7 +54,7 @@ def life(_):
     for i in range(n): c.put(0x200002B4, GIF[i * 4096:(i + 1) * 4096]); c.put(0x20000030, b'\1'); c.call(0x44BE)
     assert b''.join(bytes(c.flash[0x500000 + i * 4096]) for i in range(n)) == GIF; assert c.erased == [0x500000 + i * 4096 for i in range(n)]; cmd(c, 2); c.draws.clear(); loop(c, 1200); runs('sleep', full(c)); out.append('заливка: %d страниц, ровно свои; сама играет «сплю»' % n)
     w = (c.mcu, c.spi); film = []
-    for id in ('work', 'ask', 'news', 'urge', 'rage', 'limit', 'full', 'sleep', 'work'):
+    for id in ('work', 'ask', 'news', 'urge', 'rage', 'offline', 'done', 'limit', 'full', 'sleep', 'work'):
         c.draws.clear(); send(c, CMD[id]['packet']); t = []
         for k in range(1000):
             m = len(c.draws); loop(c, 1)

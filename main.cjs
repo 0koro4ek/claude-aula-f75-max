@@ -3,9 +3,9 @@
 //   node main.cjs --stop  остановить запущенную
 //   node main.cjs --go    по-настоящему: шлёт короткую команду, в память клавиатуры ничего не пишется
 const path = require('node:path'), { spawn } = require('node:child_process'), { STATES, packet, ready } = require('./art.cjs'), { now } = require('./state.cjs'), { Chats, screen } = require('./chitano.cjs');
-const HOLD = { rage: 1e3, urge: 1e3, ask: 1e3, news: 2e3, limit: 2e3, full: 2e3, work: 1e3, team: 0, dance: 0, sleep: 8e3 }, REMIND = 30e3; // HOLD: сколько состояние должно продержаться; REMIND: как часто напоминать на случай, если клавиатуру переподключили
+const HOLD = { rage: 1e3, urge: 1e3, ask: 1e3, offline: 2e3, done: 2e3, news: 2e3, limit: 2e3, full: 2e3, work: 1e3, team: 0, dance: 0, sleep: 8e3 }, REMIND = 30e3; // HOLD: сколько состояние должно продержаться; REMIND: как часто напоминать на случай, если клавиатуру переподключили
 const LONG = 180e3, EVERY = 60e3, SCENE = [['team', 6], ['dance', 6]].map(([id, n]) => [id, n * STATES[id].ms * STATES[id].frames]); // работа дольше LONG: каждую EVERY вторая сцена, шесть раз постучали и два полных круга прошли
-const PLAIN = { rage: 'ask', urge: 'ask', team: 'work', dance: 'work' }; // чем заменить состояние, пока его кадры не залиты
+const PLAIN = { rage: 'ask', urge: 'ask', done: 'news', team: 'work', dance: 'work' }; // чем заменить состояние, пока его кадры не залиты
 class Mix {
   next(state, t) {
     if (state !== 'work') { this.since = null; return state; } this.since ??= t; let d = t - this.since - LONG; if (d < 0) return state; d %= EVERY;
