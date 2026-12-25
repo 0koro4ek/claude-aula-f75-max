@@ -101,3 +101,7 @@
 - [SonixQMK/SonixFlasherC](https://github.com/SonixQMK/SonixFlasherC) (GPL-3.0): сверка протокола загрузчика, код не копировался.
 - [serpentcarcass/aula75](https://github.com/serpentcarcass/aula75) (MIT), [w33ble/aula-f75-max-control](https://github.com/w33ble/aula-f75-max-control): команды экранчика и биндов, код не копировался.
 - [elibosley/aula-f75-max](https://github.com/elibosley/aula-f75-max) (GPL-2.0): значения защиты чипа, код не копировался.
+
+## Лицензия
+
+[MIT](LICENSE): код можно брать, менять и распространять, сохранив указание автора. На заводскую прошивку AULA она не действует, это чужой код, и здесь его нет.
